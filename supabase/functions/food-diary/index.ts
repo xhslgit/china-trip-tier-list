@@ -1,10 +1,38 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.89.0'
 
 const url = Deno.env.get('SUPABASE_URL')!
-const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const secret = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const db = createClient(url, secret, {auth:{persistSession:false,autoRefreshToken:false}})
 const bucket = 'wicked-diary-v1'
 const files = db.storage.from(bucket)
+// Only the server creates buckets. Never make an existing public bucket private implicitly.
+async function privateBucket(name:string,type:string,limit:number){
+  let result=await db.storage.getBucket(name)
+  if(!result.data){
+    await db.storage.createBucket(name,{public:false,allowedMimeTypes:[type],fileSizeLimit:limit})
+    result=await db.storage.getBucket(name)
+  }
+  if(result.data?.public!==false)throw Error('Private storage unavailable')
+}
+// Store the PIN pepper separately from the database and client, stable across API key rotations.
+async function initialize(){
+  const keys='wicked-server-keys-v1'
+  await privateBucket(bucket,'image/jpeg',3000000)
+  await privateBucket(keys,'application/octet-stream',64)
+  const vault=db.storage.from(keys)
+  let result=await vault.download('pin-v1.bin')
+  if(!result.data){
+    const exists=await db.from('diary_profiles').select('id').limit(1)
+    if(exists.error||exists.data.length)throw Error('Missing server key')
+    await vault.upload('pin-v1.bin',crypto.getRandomValues(new Uint8Array(32)),{
+      contentType:'application/octet-stream',upsert:false,cacheControl:'0'
+    })
+    result=await vault.download('pin-v1.bin')
+  }
+  if(result.data?.size!==32)throw Error('Invalid server key')
+  return crypto.subtle.importKey('raw',await result.data.arrayBuffer(),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+}
+let signing:Promise<CryptoKey>|undefined
 const headers = {
   'Access-Control-Allow-Origin':'https://xhslgit.github.io',
   'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -21,9 +49,8 @@ async function login(data:FormData,registering:boolean){
   const pin=String(data.get('pin')??'')
   if(!/^[a-z0-9_.-]{2,32}$/.test(handle)||!/^\d{4}$/.test(pin))return error('Check username and 4-digit PIN.')
   const token=hex(crypto.getRandomValues(new Uint8Array(32)).buffer)
-  const pepper=Deno.env.get('DIARY_PEPPER')
-  if(!pepper)throw Error('Missing secret')
-  const key=await crypto.subtle.importKey('raw',bytes(pepper),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+  signing??=initialize().catch(err=>{signing=undefined;throw err})
+  const key=await signing
   const pin_secret=hex(await crypto.subtle.sign('HMAC',key,bytes(handle+'|'+pin)))
   const result=await db.rpc('diary_login',{handle,pin_secret,registering,session_hash:await hash(token)})
   if(result.error)throw result.error
@@ -102,7 +129,8 @@ Deno.serve(async request=>{
       return reply({ok:true})
     }
     return error('Unknown action.')
-  }catch{
+  }catch(err){
+    console.error('Diary request failed',err instanceof Error?err.name:'Service error')
     return error('Could not reach your diary. Please try again.',503)
   }
 })
