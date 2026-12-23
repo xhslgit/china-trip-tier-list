@@ -67,8 +67,11 @@ progress{width:100%;accent-color:#d63926;height:13px;margin:9px 0 16px}
  .choice .logoPanel+div{padding:12px}
 }
 </style>
+<link rel="stylesheet" href="./diary.css">
+<script src="./diary.js"></script>
 <header><strong>🍗 Wicked Wings</strong><button onclick="help.showModal()">How to rate</button></header>
-<main><nav class="modes" aria-label="Choose mode"><a href="#tier-list">Tier List</a><a href="#this-or-that">This or That</a></nav><h1>China Trip <i>Tier List</i></h1><nav hidden id="categories" aria-label="Tournament category"></nav><section><article><div class="panel"><h2>Open in your browser</h2><p>If this message stays here, this viewer couldn’t load the interactive cards. Download the file and open it in Chrome or Samsung Internet with JavaScript enabled.</p></div></article></section><footer>Universal Studios Beijing · 12 rides<br>Shanghai Disneyland · 6 provisional picks<br><br><button onclick="choose()">Edit Disney picks</button><br><br>Universal photos © Universal Beijing Resort<br>Shanghai Disney photos via <a href="https://tdrnavi.jp/park/sdl/attraction/">tdrnavi.jp</a></footer></main>
+<main><nav class="modes" aria-label="Choose mode"><a href="#tier-list">Tier List</a><a href="#this-or-that">This or That</a><a href="#food-diary">Food Diary</a></nav><h1>China Trip <i>Tier List</i></h1><nav hidden id="categories" aria-label="Tournament category"></nav><section><article><div class="panel"><h2>Open in your browser</h2><p>If this message stays here, this viewer couldn’t load the interactive cards. Download the file and open it in Chrome or Samsung Internet with JavaScript enabled.</p></div></article></section><footer>Universal Studios Beijing · 12 rides<br>Shanghai Disneyland · 6 provisional picks<br><br><button onclick="choose()">Edit Disney picks</button><br><br>Universal photos © Universal Beijing Resort<br>Shanghai Disney photos via <a href="https://tdrnavi.jp/park/sdl/attraction/">tdrnavi.jp</a></footer></main>
+<dialog id="foodHelp"><h2>Rate your food</h2><p>Pick 1–9 for anything from disappointing to almost perfect.</p><p><b>10 is the sweet spot.</b> You’d happily eat it again.</p><p>11–20 means diminishing returns. The first bites are good, but each one gets less enjoyable.</p><button onclick="this.closest('dialog').close()">Got it</button></dialog>
 <dialog id="help"><h2>Count your wings</h2><p><b>1 to 9</b> · From disappointing to almost perfect.</p><p><b>10 is the sweet spot.</b> You’d happily go again.</p><p><b>11 to 20</b> · Diminishing returns. Think of eating too many wings. At 14, the first ride might feel like a 7 out of 10, but each reride gets worse.</p><button onclick="help.close()">Got it</button></dialog>
 <dialog id="rules"><h2>This or That</h2><p>Pick your favourite ride in each pair. The winner advances and the other ride is out.</p><p>Four randomly chosen rides play two opening matches. The winners join the other 14 in the round of 16. After 17 picks, you’ll have a champion.</p><p>Restart to shuffle all 18 rides. Changes to Disney picks apply to the next tournament.</p><button onclick="this.closest('dialog').close()">Got it</button></dialog>
 <dialog id="edit"></dialog>
@@ -322,20 +325,24 @@ function showCup(){
 function route(){
  const name=Object.keys(groups).find(k=>groups[k].hash===location.hash)
  const playing=!!name
+ const journal=location.hash==='#food-diary'
+ diary.leave()
+ document.querySelector('main').classList.toggle('diary',journal)
  document.getElementById('categories').hidden=!playing
- document.querySelector('footer').hidden=playing&&name!=='rides'
+ document.querySelector('footer').hidden=journal||(playing&&name!=='rides')
  document.querySelector('main').classList.toggle('playing',playing)
- document.querySelectorAll('.modes a').forEach((a,i)=>a.setAttribute('aria-current',i===Number(playing)?'page':'false'))
- document.querySelector('h1').innerHTML=playing?'This <i>or</i> That':'China Trip <i>Tier List</i>'
+ document.querySelectorAll('.modes a').forEach((a,i)=>a.setAttribute('aria-current',i===(journal?2:Number(playing))?'page':'false'))
+ document.querySelector('h1').innerHTML=journal?'Food <i>Diary</i>':playing?'This <i>or</i> That':'China Trip <i>Tier List</i>'
  const info=document.querySelector('header button')
  info.textContent=playing?'How to play':'How to rate'
- info.onclick=()=>document.getElementById(playing?'rules':'help').showModal()
+ info.onclick=()=>document.getElementById(journal?'foodHelp':playing?'rules':'help').showModal()
  const editPicks=document.querySelector('footer button')
  if(editPicks)editPicks.hidden=playing
  if(playing){
   selectCup(name)
-  document.querySelector('.modes a:last-child').href=groups[name].hash
- }else render()
+  document.querySelector('.modes a:nth-child(2)').href=groups[name].hash
+ }else if(journal)diary.show()
+ else render()
  window.scrollTo(0,0)
 }
 window.addEventListener('hashchange',route)
