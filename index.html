@@ -51,9 +51,16 @@ progress{width:100%;accent-color:#d63926;height:13px;margin:9px 0 16px}
 .versus{top:50%;left:42%;padding:9px 7px;font-size:16px}
 .playing h1{margin-bottom:12px}.playing nav,.playing .hint{margin:14px auto}
 }
+
+#categories[hidden]{display:none}
+#categories{margin:0 auto 18px;gap:5px;max-width:410px}
+#categories a{color:inherit;text-decoration:none;background:#fffaf0;border:2px solid;border-radius:20px;padding:9px 0;text-align:center;font-weight:bold;font-size:14px;flex:1}
+#categories a[aria-current=page]{background:#ffcb50;box-shadow:1px 2px #241e1b}
+.matchbox small[lang]{font-size:15px;text-transform:none;letter-spacing:0}
+@media(max-width:560px){.choice img[src^="data:image/svg"]{object-fit:cover;min-height:0;height:100%;position:absolute;inset:0;width:42%}.choice{position:relative}.choice div{grid-column:2}.versus{pointer-events:none}}
 </style>
 <header><strong>🍗 Wicked Wings</strong><button onclick="help.showModal()">How to rate</button></header>
-<main><nav class="modes" aria-label="Choose mode"><a href="#tier-list">Tier List</a><a href="#this-or-that">This or That</a></nav><h1>China Trip <i>Tier List</i></h1><section><article><div class="panel"><h2>Open in your browser</h2><p>If this message stays here, this viewer couldn’t load the interactive cards. Download the file and open it in Chrome or Samsung Internet with JavaScript enabled.</p></div></article></section><footer>Universal Studios Beijing · 12 rides<br>Shanghai Disneyland · 6 provisional picks<br><br><button onclick="choose()">Edit Disney picks</button><br><br>Universal photos © Universal Beijing Resort<br>Shanghai Disney photos via <a href="https://tdrnavi.jp/park/sdl/attraction/">tdrnavi.jp</a></footer></main>
+<main><nav class="modes" aria-label="Choose mode"><a href="#tier-list">Tier List</a><a href="#this-or-that">This or That</a></nav><h1>China Trip <i>Tier List</i></h1><nav hidden id="categories" aria-label="Tournament category"></nav><section><article><div class="panel"><h2>Open in your browser</h2><p>If this message stays here, this viewer couldn’t load the interactive cards. Download the file and open it in Chrome or Samsung Internet with JavaScript enabled.</p></div></article></section><footer>Universal Studios Beijing · 12 rides<br>Shanghai Disneyland · 6 provisional picks<br><br><button onclick="choose()">Edit Disney picks</button><br><br>Universal photos © Universal Beijing Resort<br>Shanghai Disney photos via <a href="https://tdrnavi.jp/park/sdl/attraction/">tdrnavi.jp</a></footer></main>
 <dialog id="help"><h2>Count your wings</h2><p><b>1 to 9</b> · From disappointing to almost perfect.</p><p><b>10 is the sweet spot.</b> You’d happily go again.</p><p><b>11 to 20</b> · Diminishing returns. Think of eating too many wings. At 14, the first ride might feel like a 7 out of 10, but each reride gets worse.</p><button onclick="help.close()">Got it</button></dialog>
 <dialog id="rules"><h2>This or That</h2><p>Pick your favourite ride in each pair. The winner advances and the other ride is out.</p><p>Four randomly chosen rides play two opening matches. The winners join the other 14 in the round of 16. After 17 picks, you’ll have a champion.</p><p>Restart to shuffle all 18 rides. Changes to Disney picks apply to the next tournament.</p><button onclick="this.closest('dialog').close()">Got it</button></dialog>
 <dialog id="edit"></dialog>
@@ -86,8 +93,8 @@ function poster(el,id){
   return
  }
  }
-function shuffle(){
- const deck=rides.map((_,i)=>i)
+function shuffle(pool=rides){
+ const deck=pool.map((_,i)=>i)
  for(let j=deck.length-1;j>0;j--){
   const k=Math.floor(Math.random()*(j+1))
   const tmp=deck[j]
@@ -175,57 +182,116 @@ for(let v of rows){label(v+(v===1?' wing':' wings'),56,y+51,38,'#bf3122');y+=72
 for(let id of group(v)){let tile=document.createElement('canvas');poster(tile,id);c.drawImage(tile,56,y,250,128);label(rides[id][0],340,y+61,36);label(rides[id][1],340,y+103,25);y+=146}}
 let a=document.createElement('a');a.download='china-trip.png';a.href=el.toDataURL();a.click()
 }
-const cupKey='wings-cup-v1'
-let cup
-try{cup=JSON.parse(localStorage.getItem(cupKey))}catch{}
+const food=[
+ ['KFC','肯德基','🍗'],['McDonald’s','麦当劳','🍟'],['Shake Shack','Shake Shack 汉堡','🍔'],['Burger King','汉堡王','🍔'],
+ ['Dicos','德克士','🍗'],['Wallace','华莱士','🍔'],['Tastien','塔斯汀','🍔'],['Pizza Hut','必胜客','🍕'],
+ ['Domino’s','达美乐','🍕'],['Subway','赛百味','🥪'],['Yoshinoya','吉野家','🍚'],['Sukiya','食其家','🍛'],
+ ['Real Kungfu','真功夫','🍱'],['Lao Xiang Ji','老乡鸡','🍲'],['Yang Guo Fu','杨国福麻辣烫','🌶️'],['Zhang Liang Malatang','张亮麻辣烫','🍜']
+]
+const tea=[
+ ['CHAGEE','霸王茶姬'],['HEYTEA','喜茶'],['Mixue','蜜雪冰城'],['Nayuki','奈雪的茶'],
+ ['ChaPanda','茶百道'],['Goodme','古茗'],['Auntea Jenny','沪上阿姨'],['Shuyi Tealicious','书亦烧仙草'],
+ ['CoCo Fresh Tea & Juice','CoCo 都可'],['Yi Dian Dian','一点点'],['Sexy Tea','茶颜悦色'],['Yihetang','益禾堂'],
+ ['LELECHA','乐乐茶'],['Molly Tea','茉莉奶白'],['Grandpa’s Tea','爷爷不泡茶'],['A Ma Shou Zuo','阿嬷手作'],
+ ['7 Points Sweet','7分甜'],['Tianlala','甜啦啦'],['Happy Lemon','快乐柠檬'],['LINLEE','林里'],
+ ['Lemon Season','柠季'],['Cha Hua Nong','茶话弄'],['Cha Li Yi Shi','茶理宜世'],['Jidong','悸动烧仙草'],
+ ['Bing Li Wang','兵立王'],['Xin Shi Qi','新时沏'],['Cha Zhu Zhang','茶主张'],['Lemon Right','柠檬向右'],
+ ['Cha Jiu Xing Qiu','茶救星球'],['CHICHA San Chen','吃茶三千'],['Gong cha','贡茶'],['The Alley','鹿角巷']
+]
+const groups={
+ rides:{label:'Rides',key:'wings-cup-v1',list:catalog,hash:'#this-or-that'},
+ food:{label:'Fast Food',key:'wings-food-v1',list:food,hash:'#this-or-that/food'},
+ tea:{label:'Tea',key:'wings-tea-v1',list:tea,hash:'#this-or-that/tea'}
+}
+let category,cup
+const sessions={}
+function selectCup(name){
+ category=name
+ const group=groups[name]
+ cup=sessions[name]
+ if(!cup)try{cup=JSON.parse(localStorage.getItem(group.key))}catch{}
+ if(!cup)newCup()
+ sessions[name]=cup
+ document.querySelector('#categories').innerHTML=Object.entries(groups).map(([id,g])=>
+  '<a href="'+g.hash+'" aria-current="'+(id===name?'page':'false')+'">'+g.label+'</a>').join('')
+ document.querySelector('#rules p').textContent='Pick your favourite in each pair. The winner moves on until one champion remains.'
+ document.querySelector('#rules p:nth-of-type(2)').textContent=name==='rides'?
+  'Two play-ins bring 18 rides down to 16. Changes to Disney picks apply to the next tournament.':
+  cup.seeds.length+' chains compete in '+(cup.seeds.length-1)+' matches. The bracket shows who plays next.'
+ document.querySelector('#rules p:last-of-type').textContent='Restart to shuffle this bracket. Your other tournaments and tier list stay saved.'
+ showCup()
+}
 function newCup(){
- // Store catalog IDs so edits to Disney picks only affect future tournaments.
- cup={seeds:shuffle().map(i=>ids[i]),picks:[]}
+ const pool=category==='rides'?ids:groups[category].list.map((_,i)=>i)
+ cup=sessions[category]={seeds:shuffle(pool).map(i=>pool[i]),picks:[]}
 }
 function rounds(){
- const {seeds:s,picks:w}=cup
- // The two play-in winners enter opposite halves of a fixed bracket.
- return [
-  ['Play-ins',s.slice(0,4)],
-  ['Round of 16',[w[0],...s.slice(4,11),...s.slice(11),w[1]]],
-  ['Quarterfinals',w.slice(2,10)],
-  ['Semifinals',w.slice(10,14)],
-  ['Final',w.slice(14,16)]
- ]
+ const {seeds,picks}=cup
+ // Keep the two ride play-ins on opposite sides of the existing bracket.
+ const result=[]
+ let players=seeds,offset=0
+ if(seeds.length===18){
+  result.push(['Play-ins',seeds.slice(0,4)])
+  players=[picks[0],...seeds.slice(4),picks[1]]
+  offset=2
+ }
+ while(players.length>=2){
+  const size=players.length/2
+  result.push([{1:'Final',2:'Semifinals',4:'Quarterfinals'}[size]||'Round of '+players.length,players])
+  players=Array.from({length:size},(_,i)=>picks[offset+i])
+  offset+=size
+ }
+ return result
+}
+function brandArt(id){
+ const [name,cn,icon]=groups[category].list[id]
+ const palettes=[['#ffd2bd','#bc3029'],['#ffe199','#ba3418'],['#cde9c3','#21664b'],['#ffb5a6','#973529'],['#bfe5ef','#225698'],['#eedaff','#6c3f82'],['#ffd8e7','#b32f57'],['#b4e6da','#126b70']]
+ const [bg,ink]=palettes[id%palettes.length]
+ const art=icon?
+  '<circle r="57" fill="#fff8db"/><text text-anchor="middle" y="29" font-size="82">'+icon+'</text>':
+  '<g transform="rotate('+((id%3-1)*8)+')" stroke="#301c14" stroke-width="3" stroke-linejoin="round">'+
+  '<path d="M6 -38L18 -85L27 -82L15 -38Z" fill="'+ink+'"/>'+
+  '<path d="M-43 -46H43L32 65H-32Z" fill="#fff7df"/><path d="M-42 -24H42L35 42H-35Z" fill="'+ink+'"/>'+
+  '<rect x="-49" y="-54" width="98" height="12" rx="6" fill="#fff7df"/>'+
+  '<text y="20" text-anchor="middle" font-size="28" font-weight="bold" fill="#fff7df" stroke="none">'+cn.slice(0,2)+'</text></g>'
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200"><rect width="340" height="200" fill="'+bg+'"/><g transform="translate(170 99)"><ellipse cy="72" rx="65" ry="8" fill="'+ink+'" opacity=".2"/><path fill="'+ink+'" d="M-78-64l4 13 13 4-13 4-4 13-4-13-13-4 13-4zM75 13l4 13 13 4-13 4-4 13-4-13-13-4 13-4z"/>'+art+'</g></svg>'
+ return '<img alt="" draggable="false" src="data:image/svg+xml,'+encodeURIComponent(svg)+'"><div><small lang="zh-CN">'+cn+'</small><h2>'+name+'</h2></div>'
 }
 function showCup(){
- if(!cup)newCup()
+ const {key:cupKey,list,label}=groups[category]
+ const total=cup.seeds.length-1
  let saved=true
  try{localStorage.setItem(cupKey,JSON.stringify(cup))}catch{saved=false}
- const count=cup.picks.length,done=count===17
+ const count=cup.picks.length,done=count===total
  let offset=0,match,stage,progress
- const bracket=rounds().map(([title,players],r)=>{
-  const size=[2,8,4,2,1][r]
+ const bracket=rounds().map(([title,players])=>{
+  const size=players.length/2
   let rows=''
   for(let j=0;j<size;j++){
    const k=offset+j,pair=[players[2*j],players[2*j+1]]
    if(count===k){match=pair;stage=title;progress=(j+1)+' / '+size}
    rows+='<div class="fixture '+(k===count?'current':'')+'">'+pair.map(id=>{
     if(id==null)return '<span>To be decided</span>'
-    return id===cup.picks[k]?'<b>✓ '+catalog[id][0]+'</b>':'<span>'+catalog[id][0]+'</span>'
+    return id===cup.picks[k]?'<b>✓ '+list[id][0]+'</b>':'<span>'+list[id][0]+'</span>'
    }).join('<small>vs</small>')+'</div>'
   }
   offset+=size
   return '<h3>'+title+'</h3>'+rows
  }).join('')
  function card(id){
-  return '<img draggable="false" alt="" src="'+photos[id].src+'"><div><small>'+(id<12?'Universal Beijing':'Shanghai Disney')+'</small><h2>'+catalog[id][0]+'</h2></div>'
+  if(category!=='rides')return brandArt(id)
+  return '<img draggable="false" alt="" src="'+photos[id].src+'"><div><small>'+(id<12?'Universal Beijing':'Shanghai Disney')+'</small><h2>'+list[id][0]+'</h2></div>'
  }
- const winner=cup.picks[16]
+ const winner=cup.picks[total-1]
  const view=done?
-  '<article class=champ>'+card(winner)+'<p>🏆 Your China Trip champion</p></article>':
+  '<article class=champ>'+card(winner)+'<p>🏆 Your '+label+' champion</p></article>':
   '<div class=line><b>'+stage+'</b><small>MATCH '+progress+'</small></div>'+
-  '<progress aria-label="Tournament progress" max="17" value="'+count+'"></progress>'+
+  '<progress aria-label="Tournament progress" max="'+total+'" value="'+count+'"></progress>'+
   '<div class=duel>'+match.map(id=>'<button class=choice>'+card(id)+'</button>').join('<b class=versus>VS</b>')+'</div>'+
   '<p class=hint>Tap your favourite to advance it.</p>'
  section.innerHTML='<div class=matchbox aria-live="polite">'+view+'</div>'+
   '<nav><button id=undo '+(count?'':'disabled')+'>↶ Undo</button><button id=restart class=red>'+(done?'Play again':'Restart')+' ↻</button></nav>'+
-  '<details><summary>View bracket · '+count+' of 17 decided</summary>'+bracket+'</details>'+
+  '<details><summary>View bracket · '+count+' of '+total+' decided</summary>'+bracket+'</details>'+
   (saved?'':'<p>Storage unavailable. Keep this tab open.</p>')
  section.querySelectorAll('.choice').forEach((button,j)=>{
   button.onclick=()=>{cup.picks.push(match[j]);showCup()}
@@ -238,7 +304,10 @@ function showCup(){
  }
 }
 function route(){
- const playing=location.hash==='#this-or-that'
+ const name=Object.keys(groups).find(k=>groups[k].hash===location.hash)
+ const playing=!!name
+ document.getElementById('categories').hidden=!playing
+ document.querySelector('footer').hidden=playing&&name!=='rides'
  document.querySelector('main').classList.toggle('playing',playing)
  document.querySelectorAll('.modes a').forEach((a,i)=>a.setAttribute('aria-current',i===Number(playing)?'page':'false'))
  document.querySelector('h1').innerHTML=playing?'This <i>or</i> That':'China Trip <i>Tier List</i>'
@@ -247,7 +316,10 @@ function route(){
  info.onclick=()=>document.getElementById(playing?'rules':'help').showModal()
  const editPicks=document.querySelector('footer button')
  if(editPicks)editPicks.hidden=playing
- if(playing)showCup();else render()
+ if(playing){
+  selectCup(name)
+  document.querySelector('.modes a:last-child').href=groups[name].hash
+ }else render()
  window.scrollTo(0,0)
 }
 window.addEventListener('hashchange',route)
